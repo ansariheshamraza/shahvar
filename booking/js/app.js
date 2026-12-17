@@ -1,35 +1,15 @@
-/* ============================================================
-   SHAHVAR | 27th Expression of Craftsmanship (/booking/)
-   Live Google Sheet Sync + Unlimited Sequential Bookings
-   ============================================================ */
-
 const BASE_URL = "https://shahvar.vercel.app";
 
 const CONFIG = {
   // Paste your deployed Google Apps Script Web App URL here:
-  // Example: "https://script.google.com/macros/s/AKfycb.../exec"
-  GOOGLE_SCRIPT_URL: "https://script.google.com/macros/s/AKfycbwGYj4rMCIPBypu6mmcWlspc1yX5ndrE_ENlLR7p7DPsw-NgmA9amLRYPYAVSh4pyWZpw/exec",
-
-  // Studio WhatsApp number (with country code, no + or spaces)
+  GOOGLE_SCRIPT_URL: "https://script.google.com/macros/s/AKfycbzWVmbP9DkzzQOWwDBNzixjn1eLaT-ibvw9Wi8hr5NLu9mS5GKL1Aa8jI53w9x1AS_u/exec",
   WHATSAPP_NUMBER: "919769722636",
-
-  // Official SHAHVAR Instagram URL
   INSTAGRAM_URL: "https://www.instagram.com/shahvar.in",
-
-  // Worldwide Video Consultation Fee (displayed clearly in the booking form)
   VIDEO_CONSULT_FEE: "₹1,500",
-
-  // Privilege tier limit (bookings continue unlimited beyond 100)
   TOTAL_PATRON_SLOTS: 100,
   INITIAL_CLAIMED_SLOTS: 68
 };
 
-/* ============================================================
-   LOCAL GOOGLE REVIEWS (Maximum 10 Reviews)
-   Replace names, ratings, dates, and text with your real reviews.
-   Leave avatar as "" to display the first-letter initial badge,
-   or use a full URL like BASE_URL + "/booking/assets/reviews/client-1.jpg".
-   ============================================================ */
 const LOCAL_REVIEWS = [
   {
     name: "Rohan Deshmukh",
@@ -103,9 +83,6 @@ const LOCAL_REVIEWS = [
   }
 ];
 
-/* ============================================================
-   GALLERY ITEMS (4 Square Images using Base URL + exact path)
-   ============================================================ */
 const GALLERY_ITEMS = [
   {
     src: `${BASE_URL}/images/sherwani-collection.jpg`,
@@ -129,7 +106,6 @@ const GALLERY_ITEMS = [
   }
 ];
 
-// App State (supports unlimited bookings: 68, 69, ..., 100, 101, 102, ...)
 let claimedSlots = CONFIG.INITIAL_CLAIMED_SLOTS;
 let lastBooking = null;
 let toastTimer = null;
@@ -179,7 +155,7 @@ function loadSavedCount() {
       }
     }
   } catch (err) {
-    // Fallback to default state
+    // Ignore storage errors
   }
 }
 
@@ -191,15 +167,12 @@ function saveCount(val) {
   }
 }
 
-/**
- * Fetches the live global booking count from Google Sheets (via Code.gs doGet)
- * so every visitor sees the real-time count across all customers.
- */
 async function syncLiveCountFromServer() {
   if (!isLiveEndpointConfigured()) return;
   try {
     const res = await fetch(`${CONFIG.GOOGLE_SCRIPT_URL}?t=${Date.now()}`, {
-      method: "GET"
+      method: "GET",
+      redirect: "follow"
     });
     if (!res.ok) return;
     const data = await res.json();
@@ -209,7 +182,7 @@ async function syncLiveCountFromServer() {
       updateSlotCounters();
     }
   } catch (err) {
-    // Keep cached/default count gracefully if offline
+    // Keep cached/default count gracefully
   }
 }
 
@@ -296,14 +269,11 @@ function renderReviews() {
                 <path fill="#EA4335" d="M12.255 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C18.205 1.19 15.495 0 12.255 0c-4.69 0-8.74 2.7-10.71 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/>
               </svg>
             </div>
-
             <div class="flex items-center gap-1 text-amber-500 text-sm tracking-tight" aria-label="${safeRating} out of 5 stars">
               <span>${filledStars}</span><span class="text-espresso/20">${emptyStars}</span>
             </div>
-
             <p class="text-sm text-espresso/80 leading-relaxed">${review.text}</p>
           </div>
-
           <div class="pt-3 border-t border-espresso/10 text-[11px] text-espresso/50 flex items-center justify-between">
             <span>Posted on Google</span>
             <span class="text-burgundy font-medium">Verified</span>
@@ -460,10 +430,15 @@ function openConfirmationModal(booking) {
   const modal = document.getElementById("confirmation-modal");
   if (!modal) return;
 
-  document.getElementById("modal-patron-id").textContent = booking.patronId;
-  document.getElementById("modal-patron-name").textContent = booking.name;
-  document.getElementById("modal-patron-type").textContent = booking.consultationType;
-  document.getElementById("modal-patron-fee").textContent = booking.consultationFee;
+  const idEl = document.getElementById("modal-patron-id");
+  const nameEl = document.getElementById("modal-patron-name");
+  const typeEl = document.getElementById("modal-patron-type");
+  const feeEl = document.getElementById("modal-patron-fee");
+
+  if (idEl) idEl.textContent = booking.patronId || formatPatronId(claimedSlots);
+  if (nameEl) nameEl.textContent = booking.name;
+  if (typeEl) typeEl.textContent = booking.consultationType;
+  if (feeEl) feeEl.textContent = booking.consultationFee;
 
   const titleEl = document.getElementById("modal-title");
   if (titleEl) {
@@ -536,7 +511,6 @@ async function handleBookingSubmit(event) {
   submitBtn.disabled = true;
   submitBtnText.textContent = "Reserving Your Slot...";
 
-  // Fallback local sequential number (unlimited: 69, 70, ..., 100, 101, 102, ...)
   let assignedNumber = claimedSlots + 1;
   let assignedPatronId = formatPatronId(assignedNumber);
   let hasPrivilege = assignedNumber <= CONFIG.TOTAL_PATRON_SLOTS;
@@ -545,8 +519,6 @@ async function handleBookingSubmit(event) {
   const consultationFee = isPaidConsult ? CONFIG.VIDEO_CONSULT_FEE : "No Fee";
 
   const bookingPayload = {
-    patronId: assignedPatronId,
-    timestamp: new Date().toISOString(),
     name,
     phone,
     email: emailInput.value.trim(),
@@ -559,55 +531,52 @@ async function handleBookingSubmit(event) {
   };
 
   if (isLiveEndpointConfigured()) {
-    const formData = new FormData();
-    Object.entries(bookingPayload).forEach(([k, v]) => formData.append(k, v));
-
     try {
-      // Send directly and read the server-assigned unique Patron ID from Apps Script
       const res = await fetch(CONFIG.GOOGLE_SCRIPT_URL, {
         method: "POST",
-        body: formData
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        redirect: "follow",
+        body: JSON.stringify(bookingPayload)
       });
       if (res.ok) {
         const result = await res.json();
         if (result && result.status === "success" && result.patronId) {
           assignedPatronId = result.patronId;
-          assignedNumber = result.totalBooked || assignedNumber;
+          assignedNumber = typeof result.totalBooked === "number" ? result.totalBooked : assignedNumber;
           hasPrivilege = typeof result.hasPrivilege === "boolean"
             ? result.hasPrivilege
             : assignedNumber <= CONFIG.TOTAL_PATRON_SLOTS;
         }
       }
     } catch (err) {
-      // Fallback to no-cors POST so the booking is still recorded if a browser restricts redirect reads
-      try {
-        await fetch(CONFIG.GOOGLE_SCRIPT_URL, {
-          method: "POST",
-          mode: "no-cors",
-          body: formData
-        });
-      } catch (fallbackErr) {
-        showToast("Connection issue while sending. You can also confirm via WhatsApp.");
-      }
+      // Do not resend POST to avoid duplicate sheet rows; sync live count instead
+      await syncLiveCountFromServer();
+      assignedNumber = Math.max(assignedNumber, claimedSlots);
+      assignedPatronId = formatPatronId(assignedNumber);
+      hasPrivilege = assignedNumber <= CONFIG.TOTAL_PATRON_SLOTS;
     }
   } else {
     await new Promise((resolve) => setTimeout(resolve, 400));
   }
 
-  bookingPayload.patronId = assignedPatronId;
+  const confirmedBooking = {
+    ...bookingPayload,
+    patronId: assignedPatronId,
+    isPaidConsult,
+    hasPrivilege
+  };
 
   trackAnalyticsEvent("booking_submitted", {
-    experience_type: bookingPayload.consultationType,
-    bespoke_interest: bookingPayload.interest,
-    consultation_fee: bookingPayload.consultationFee,
-    patron_pass: assignedPatronId,
+    experience_type: confirmedBooking.consultationType,
+    bespoke_interest: confirmedBooking.interest,
+    consultation_fee: confirmedBooking.consultationFee,
+    patron_pass: confirmedBooking.patronId,
     privilege_tier: hasPrivilege ? "first_100_privilege" : "standard_booking"
   });
 
   claimedSlots = assignedNumber;
   saveCount(claimedSlots);
-  updateSlotCounters();
-  lastBooking = { ...bookingPayload, isPaidConsult, hasPrivilege };
+  lastBooking = confirmedBooking;
 
   submitBtn.disabled = false;
   updateSlotCounters();
