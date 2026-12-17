@@ -8,7 +8,7 @@ const BASE_URL = "https://shahvar.vercel.app";
 const CONFIG = {
   // Paste your deployed Web App URL here to log form submissions automatically:
   // Example: "https://script.google.com/macros/s/AKfycb.../exec"
-  GOOGLE_SCRIPT_URL: "",
+  GOOGLE_SCRIPT_URL: "https://script.google.com/macros/s/AKfycbx5LqLazystEdFN-QDMth_DVMHRG0m656wxLD_TFpb8XkOavgPkKBMtgt04_Y_7XPkSHg/exec",
 
   // Studio WhatsApp number (with country code, no + or spaces)
   WHATSAPP_NUMBER: "919769722636",
