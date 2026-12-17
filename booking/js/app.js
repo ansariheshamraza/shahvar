@@ -1,14 +1,14 @@
 /* ============================================================
    SHAHVAR | 27th Expression of Craftsmanship (/booking/)
-   Edit CONFIG, LOCAL_REVIEWS, and GALLERY_ITEMS below.
+   Live Google Sheet Sync + Unlimited Sequential Bookings
    ============================================================ */
 
 const BASE_URL = "https://shahvar.vercel.app";
 
 const CONFIG = {
-  // Paste your deployed Web App URL here to log form submissions automatically:
+  // Paste your deployed Google Apps Script Web App URL here:
   // Example: "https://script.google.com/macros/s/AKfycb.../exec"
-  GOOGLE_SCRIPT_URL: "https://script.google.com/macros/s/AKfycbx5LqLazystEdFN-QDMth_DVMHRG0m656wxLD_TFpb8XkOavgPkKBMtgt04_Y_7XPkSHg/exec",
+  GOOGLE_SCRIPT_URL: "https://script.google.com/macros/s/AKfycbwGYj4rMCIPBypu6mmcWlspc1yX5ndrE_ENlLR7p7DPsw-NgmA9amLRYPYAVSh4pyWZpw/exec",
 
   // Studio WhatsApp number (with country code, no + or spaces)
   WHATSAPP_NUMBER: "919769722636",
@@ -19,7 +19,7 @@ const CONFIG = {
   // Worldwide Video Consultation Fee (displayed clearly in the booking form)
   VIDEO_CONSULT_FEE: "₹1,500",
 
-  // Live intake numbers
+  // Privilege tier limit (bookings continue unlimited beyond 100)
   TOTAL_PATRON_SLOTS: 100,
   INITIAL_CLAIMED_SLOTS: 68
 };
@@ -105,9 +105,6 @@ const LOCAL_REVIEWS = [
 
 /* ============================================================
    GALLERY ITEMS (4 Square Images using Base URL + exact path)
-   Currently linked to your original SHAHVAR collection images.
-   You can swap any URL to BASE_URL + "/booking/assets/gallery/gallery-1.jpg"
-   or add customer photos into /booking/assets/gallery/.
    ============================================================ */
 const GALLERY_ITEMS = [
   {
@@ -132,7 +129,7 @@ const GALLERY_ITEMS = [
   }
 ];
 
-// App State
+// App State (supports unlimited bookings: 68, 69, ..., 100, 101, 102, ...)
 let claimedSlots = CONFIG.INITIAL_CLAIMED_SLOTS;
 let lastBooking = null;
 let toastTimer = null;
@@ -146,6 +143,18 @@ const AVATAR_BG_COLORS = [
   "#7A542E",
   "#4A374C"
 ];
+
+function isLiveEndpointConfigured() {
+  return Boolean(
+    CONFIG.GOOGLE_SCRIPT_URL &&
+    CONFIG.GOOGLE_SCRIPT_URL.startsWith("https://script.google.com/")
+  );
+}
+
+function formatPatronId(num) {
+  const padded = num < 1000 ? String(num).padStart(3, "0") : String(num);
+  return `SHV-27-${padded}`;
+}
 
 function trackAnalyticsEvent(eventName, params) {
   try {
@@ -165,7 +174,7 @@ function loadSavedCount() {
     const stored = localStorage.getItem("shahvar_27_claimed");
     if (stored) {
       const parsed = parseInt(stored, 10);
-      if (!Number.isNaN(parsed) && parsed >= CONFIG.INITIAL_CLAIMED_SLOTS && parsed <= CONFIG.TOTAL_PATRON_SLOTS) {
+      if (!Number.isNaN(parsed) && parsed >= CONFIG.INITIAL_CLAIMED_SLOTS) {
         claimedSlots = parsed;
       }
     }
@@ -182,19 +191,44 @@ function saveCount(val) {
   }
 }
 
+/**
+ * Fetches the live global booking count from Google Sheets (via Code.gs doGet)
+ * so every visitor sees the real-time count across all customers.
+ */
+async function syncLiveCountFromServer() {
+  if (!isLiveEndpointConfigured()) return;
+  try {
+    const res = await fetch(`${CONFIG.GOOGLE_SCRIPT_URL}?t=${Date.now()}`, {
+      method: "GET"
+    });
+    if (!res.ok) return;
+    const data = await res.json();
+    if (data && data.status === "ok" && typeof data.totalBooked === "number") {
+      claimedSlots = Math.max(CONFIG.INITIAL_CLAIMED_SLOTS, data.totalBooked);
+      saveCount(claimedSlots);
+      updateSlotCounters();
+    }
+  } catch (err) {
+    // Keep cached/default count gracefully if offline
+  }
+}
+
 function updateSlotCounters() {
   const remaining = Math.max(0, CONFIG.TOTAL_PATRON_SLOTS - claimedSlots);
   const pct = Math.min(100, Math.round((claimedSlots / CONFIG.TOTAL_PATRON_SLOTS) * 100));
+  const privilegeOpen = claimedSlots < CONFIG.TOTAL_PATRON_SLOTS;
 
   const topBanner = document.getElementById("top-slots-banner");
   if (topBanner) {
-    topBanner.textContent = `${claimedSlots} of ${CONFIG.TOTAL_PATRON_SLOTS} Patron Privileges Claimed • ${remaining} Left`;
+    topBanner.textContent = privilegeOpen
+      ? `${claimedSlots} of ${CONFIG.TOTAL_PATRON_SLOTS} Patron Privileges Claimed • ${remaining} Left`
+      : `${claimedSlots} Bookings Confirmed • Standard Bespoke Consultations Open`;
   }
 
   const pairs = [
     ["intake-claimed-count", String(claimedSlots)],
     ["intake-remaining-count", String(remaining)],
-    ["intake-percent-label", `${pct}% Claimed`],
+    ["intake-percent-label", privilegeOpen ? `${pct}% Claimed` : "100% Privilege Filled • Booking Open"],
     ["form-claimed-count", String(claimedSlots)],
     ["form-remaining-count", String(remaining)]
   ];
@@ -208,6 +242,13 @@ function updateSlotCounters() {
     const bar = document.getElementById(id);
     if (bar) bar.style.width = `${pct}%`;
   });
+
+  const submitBtnText = document.getElementById("submit-btn-text");
+  if (submitBtnText && !document.getElementById("submit-btn")?.disabled) {
+    submitBtnText.textContent = privilegeOpen
+      ? "Reserve Slot & Lock 10% Privilege"
+      : "Reserve Bespoke Consultation Slot";
+  }
 }
 
 function renderReviews() {
@@ -344,7 +385,7 @@ function updateFeeNotice() {
     box.className =
       "rounded-xl bg-ivory border border-espresso/12 px-4 py-3 text-xs text-espresso/80 flex items-start gap-2.5";
     textEl.textContent =
-      "Early Preview registration carries zero fee and reserves your additional 10% bespoke privilege discount.";
+      "Early Preview registration carries zero fee and registers your priority consultation slot.";
   } else {
     box.className =
       "rounded-xl bg-ivory border border-espresso/12 px-4 py-3 text-xs text-espresso/80 flex items-start gap-2.5";
@@ -394,9 +435,13 @@ function fallbackCopy(text) {
 }
 
 function buildWhatsAppUrl(booking) {
+  const heading = booking.hasPrivilege === false
+    ? "I would like to confirm my SHAHVAR 27th Expression bespoke booking."
+    : "I would like to confirm my 27th Expression of Craftsmanship booking (+10% Bespoke Privilege).";
+
   const lines = [
     "Hello SHAHVAR Atelier,",
-    "I would like to confirm my 27th Expression of Craftsmanship booking (+10% Bespoke Privilege).",
+    heading,
     "",
     booking.patronId ? `Patron Pass: ${booking.patronId}` : null,
     booking.name ? `Name: ${booking.name}` : null,
@@ -420,11 +465,28 @@ function openConfirmationModal(booking) {
   document.getElementById("modal-patron-type").textContent = booking.consultationType;
   document.getElementById("modal-patron-fee").textContent = booking.consultationFee;
 
+  const titleEl = document.getElementById("modal-title");
+  if (titleEl) {
+    titleEl.textContent = booking.hasPrivilege
+      ? "Patron Privilege Reserved"
+      : "Bespoke Booking Confirmed";
+  }
+
+  const privilegeCell = modal.querySelector(".text-burgundy.font-semibold");
+  if (privilegeCell) {
+    privilegeCell.textContent = booking.hasPrivilege
+      ? "+10% Bespoke Offer"
+      : "Standard Bespoke Booking";
+  }
+
   const statusNote = document.getElementById("modal-status-note");
   if (statusNote) {
+    const privilegeSentence = booking.hasPrivilege
+      ? "Your 10% bespoke privilege is reserved."
+      : "Your consultation slot is confirmed.";
     statusNote.textContent = booking.isPaidConsult
-      ? `Thank you. Your booking request is registered and your 10% bespoke privilege is reserved. Our team will contact you shortly regarding the ${CONFIG.VIDEO_CONSULT_FEE} worldwide video consultation fee and scheduling.`
-      : "Thank you. Your booking request is registered and your 10% bespoke privilege is reserved. Our studio team will contact you shortly to confirm your appointment.";
+      ? `Thank you. Your booking request is registered and ${privilegeSentence} Our team will contact you shortly regarding the ${CONFIG.VIDEO_CONSULT_FEE} worldwide video consultation fee and scheduling.`
+      : `Thank you. Your booking request is registered and ${privilegeSentence} Our studio team will contact you shortly to confirm your appointment.`;
   }
 
   modal.classList.remove("hidden");
@@ -472,15 +534,18 @@ async function handleBookingSubmit(event) {
   const submitBtn = document.getElementById("submit-btn");
   const submitBtnText = document.getElementById("submit-btn-text");
   submitBtn.disabled = true;
-  submitBtnText.textContent = "Reserving Your Patron Slot...";
+  submitBtnText.textContent = "Reserving Your Slot...";
 
-  const nextSlotNum = Math.min(CONFIG.TOTAL_PATRON_SLOTS, claimedSlots + 1);
-  const patronId = `SHV-27-${String(nextSlotNum).padStart(3, "0")}`;
+  // Fallback local sequential number (unlimited: 69, 70, ..., 100, 101, 102, ...)
+  let assignedNumber = claimedSlots + 1;
+  let assignedPatronId = formatPatronId(assignedNumber);
+  let hasPrivilege = assignedNumber <= CONFIG.TOTAL_PATRON_SLOTS;
+
   const isPaidConsult = consultChecked?.dataset.feeType === "paid";
   const consultationFee = isPaidConsult ? CONFIG.VIDEO_CONSULT_FEE : "No Fee";
 
   const bookingPayload = {
-    patronId,
+    patronId: assignedPatronId,
     timestamp: new Date().toISOString(),
     name,
     phone,
@@ -490,41 +555,62 @@ async function handleBookingSubmit(event) {
     consultationFee,
     interest: interestInput.value,
     preferredDate: dateInput.value,
-    notes: notesInput.value.trim(),
-    privilege: "10% Bespoke Privilege (First 100 Patrons)"
+    notes: notesInput.value.trim()
   };
 
-  if (CONFIG.GOOGLE_SCRIPT_URL && CONFIG.GOOGLE_SCRIPT_URL.startsWith("https://script.google.com/")) {
-    try {
-      const formData = new FormData();
-      Object.entries(bookingPayload).forEach(([k, v]) => formData.append(k, v));
+  if (isLiveEndpointConfigured()) {
+    const formData = new FormData();
+    Object.entries(bookingPayload).forEach(([k, v]) => formData.append(k, v));
 
-      await fetch(CONFIG.GOOGLE_SCRIPT_URL, {
+    try {
+      // Send directly and read the server-assigned unique Patron ID from Apps Script
+      const res = await fetch(CONFIG.GOOGLE_SCRIPT_URL, {
         method: "POST",
-        mode: "no-cors",
         body: formData
       });
+      if (res.ok) {
+        const result = await res.json();
+        if (result && result.status === "success" && result.patronId) {
+          assignedPatronId = result.patronId;
+          assignedNumber = result.totalBooked || assignedNumber;
+          hasPrivilege = typeof result.hasPrivilege === "boolean"
+            ? result.hasPrivilege
+            : assignedNumber <= CONFIG.TOTAL_PATRON_SLOTS;
+        }
+      }
     } catch (err) {
-      showToast("Connection issue while sending. You can also confirm via WhatsApp.");
+      // Fallback to no-cors POST so the booking is still recorded if a browser restricts redirect reads
+      try {
+        await fetch(CONFIG.GOOGLE_SCRIPT_URL, {
+          method: "POST",
+          mode: "no-cors",
+          body: formData
+        });
+      } catch (fallbackErr) {
+        showToast("Connection issue while sending. You can also confirm via WhatsApp.");
+      }
     }
   } else {
     await new Promise((resolve) => setTimeout(resolve, 400));
   }
 
+  bookingPayload.patronId = assignedPatronId;
+
   trackAnalyticsEvent("booking_submitted", {
     experience_type: bookingPayload.consultationType,
     bespoke_interest: bookingPayload.interest,
     consultation_fee: bookingPayload.consultationFee,
-    patron_pass: bookingPayload.patronId
+    patron_pass: assignedPatronId,
+    privilege_tier: hasPrivilege ? "first_100_privilege" : "standard_booking"
   });
 
-  claimedSlots = nextSlotNum;
+  claimedSlots = assignedNumber;
   saveCount(claimedSlots);
   updateSlotCounters();
-  lastBooking = { ...bookingPayload, isPaidConsult };
+  lastBooking = { ...bookingPayload, isPaidConsult, hasPrivilege };
 
   submitBtn.disabled = false;
-  submitBtnText.textContent = "Reserve Slot & Lock 10% Privilege";
+  updateSlotCounters();
 
   document.getElementById("booking-form").reset();
   updateFeeNotice();
@@ -548,6 +634,7 @@ function initApp() {
 
   loadSavedCount();
   updateSlotCounters();
+  syncLiveCountFromServer();
   renderReviews();
   renderGallery();
   updateFeeNotice();
