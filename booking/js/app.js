@@ -447,7 +447,7 @@ function openConfirmationModal(booking) {
       : "Bespoke Booking Confirmed";
   }
 
-  const privilegeCell = modal.querySelector(".text-burgundy.font-semibold");
+  const privilegeCell = modal.querySelector(".text-burgundy.font-semibold:not(#modal-patron-id)");
   if (privilegeCell) {
     privilegeCell.textContent = booking.hasPrivilege
       ? "+10% Bespoke Offer"
