@@ -1,0 +1,78 @@
+/* ============================================================
+   SHAHVAR | 27th Expression of Craftsmanship
+   Custom Editorial Palette, Marquee Gallery & Slider Styles
+   ============================================================ */
+
+:root {
+  --ivory: #F7F3EC;
+  --sand: #EAE2D6;
+  --burgundy: #5B1C26;
+  --espresso: #1B1512;
+  --charcoal: #26201D;
+  --gold: #C2A063;
+}
+
+body {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  background-color: var(--ivory);
+  color: var(--espresso);
+}
+
+.font-serif {
+  font-family: 'Cormorant Garamond', Georgia, serif;
+}
+
+/* Subtle cinematic motion on Hero visual */
+@keyframes kenBurnsSlow {
+  0% {
+    transform: scale(1.03);
+  }
+  100% {
+    transform: scale(1.1);
+  }
+}
+
+.hero-ken-burns {
+  animation: kenBurnsSlow 22s ease-in-out infinite alternate;
+}
+
+/* Clean hidden scrollbar for Google Reviews horizontal slider */
+.reviews-track {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.reviews-track::-webkit-scrollbar {
+  display: none;
+}
+
+/* Auto-scrolling horizontal square gallery */
+@keyframes galleryScroll {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.gallery-marquee-track {
+  animation: galleryScroll 32s linear infinite;
+}
+
+.gallery-marquee-wrapper:hover .gallery-marquee-track,
+.gallery-marquee-track.is-paused {
+  animation-play-state: paused;
+}
+
+/* Subtle form focus glow */
+.form-input:focus {
+  box-shadow: 0 0 0 3px rgba(91, 28, 38, 0.1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-ken-burns,
+  .gallery-marquee-track {
+    animation: none;
+  }
+}

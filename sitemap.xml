@@ -58,4 +58,14 @@
         <lastmod>2026-09-20</lastmod>
     </url>
 
+    <!-- Bespoke Consultation Booking -->
+    <url>
+        <loc>https://shahvar.vercel.app/booking/</loc>
+        <lastmod>2026-12-17</lastmod>
+        <image:image>
+            <image:loc>https://shahvar.vercel.app/booking/assets/hero-weave.jpg</image:loc>
+            <image:title>SHAHVAR 27th Expression of Craftsmanship Bespoke Booking</image:title>
+        </image:image>
+    </url>
+
 </urlset>
